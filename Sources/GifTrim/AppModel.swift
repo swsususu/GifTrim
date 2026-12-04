@@ -11,6 +11,9 @@ final class AppModel {
 
     var editor: EditorModel?
     var isLoading = false
+    /// 0...1 while a WebM source is being decoded; nil for ordinary (fast) loads.
+    var loadingProgress: Double?
+    var loadingMessage = "正在载入…"
     var errorMessage: String?
     var showCamera = false
 
@@ -22,13 +25,23 @@ final class AppModel {
         Self.removeStalePreviews()
     }
 
-    /// Deletes preview GIFs left behind by earlier sessions (crash / force quit).
+    /// Deletes preview GIFs and WebM proxies left behind by earlier sessions (crash / force quit).
     private static func removeStalePreviews() {
         let fm = FileManager.default
         let dir = fm.temporaryDirectory
         guard let names = try? fm.contentsOfDirectory(atPath: dir.path) else { return }
-        for name in names where name.hasPrefix("giftrim-preview-") && name.hasSuffix(".gif") {
-            try? fm.removeItem(at: dir.appendingPathComponent(name))
+        for name in names {
+            let url = dir.appendingPathComponent(name)
+            if name.hasPrefix("giftrim-preview-") && name.hasSuffix(".gif") {
+                try? fm.removeItem(at: url)
+            } else if name.hasPrefix("giftrim-webm-") && name.hasSuffix(".mov") {
+                // Another running copy may still be using a fresh proxy; only reap old files.
+                let modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?
+                    .contentModificationDate
+                if let modified, Date().timeIntervalSince(modified) > 6 * 3600 {
+                    try? fm.removeItem(at: url)
+                }
+            }
         }
     }
 
@@ -39,7 +52,7 @@ final class AppModel {
         panel.allowedContentTypes = Self.openableTypes
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
-        panel.message = "选择一个视频、一个动图，或多张图片（按文件名排序成序列）"
+        panel.message = "选择一个视频（MOV / MP4 / M4V / WebM）、一个动图，或多张图片（按文件名排序成序列）"
         guard panel.runModal() == .OK, !panel.urls.isEmpty else { return }
         open(urls: panel.urls)
     }
@@ -48,13 +61,35 @@ final class AppModel {
         guard !urls.isEmpty else { return }
         openToken += 1
         let token = openToken
+        let needsWebMDecode = MediaSource.requiresDecoding(urls[0])
         isLoading = true
+        loadingProgress = needsWebMDecode ? 0 : nil
+        loadingMessage = needsWebMDecode ? "正在解码 WebM…" : "正在载入…"
+        var progress: (@Sendable (Double) -> Void)?
+        if needsWebMDecode {
+            progress = { value in
+                // Coalesce updates: one frame per ~50 ms is plenty for the overlay.
+                Task<Void, Never> { @MainActor [weak self] in
+                    guard let self, self.openToken == token else { return }
+                    if abs((self.loadingProgress ?? 0) - value) >= 0.01 || value >= 1 {
+                        self.loadingProgress = value
+                    }
+                }
+            }
+        }
         Task {
             // Only the latest open may clear the loading state or publish a result.
-            defer { if token == openToken { isLoading = false } }
+            defer {
+                if token == openToken {
+                    isLoading = false
+                    loadingProgress = nil
+                    loadingMessage = "正在载入…"
+                }
+            }
             do {
                 let source = try await MediaSource.open(urls: urls,
-                                                        stillFrameDuration: AppSettings.stillFrameDuration)
+                                                        stillFrameDuration: AppSettings.stillFrameDuration,
+                                                        progress: progress)
                 guard token == openToken else { return }
                 editor?.teardown()
                 editor = EditorModel(source: source)

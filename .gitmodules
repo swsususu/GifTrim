@@ -1,3 +1,6 @@
 [submodule "Vendor/gifski"]
 	path = Vendor/gifski
 	url = https://github.com/ImageOptim/gifski
+[submodule "Vendor/libvpx"]
+	path = Vendor/libvpx
+	url = https://github.com/webmproject/libvpx

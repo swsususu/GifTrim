@@ -1,6 +1,6 @@
 ---
 name: giftrim
-description: Make high-quality, small GIFs on macOS from videos, screen recordings, animated images (GIF/APNG/WebP) or image sequences — trim, crop, resize, speed up, reverse/bounce, add captions and color effects, or hit a target file size. Use when the user asks to create, convert, shrink, caption or optimize a GIF, turn a video/screen recording into a GIF for a README, PR, issue, doc, chat or social post.
+description: Make high-quality, small GIFs on macOS from videos (including WebM/VP8/VP9), screen recordings, animated images (GIF/APNG/WebP) or image sequences — trim, crop, resize, speed up, reverse/bounce, add captions and color effects, or hit a target file size. Use when the user asks to create, convert, shrink, caption or optimize a GIF, turn a video/screen recording into a GIF for a README, PR, issue, doc, chat or social post.
 ---
 
 # GifTrim

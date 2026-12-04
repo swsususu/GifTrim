@@ -1,7 +1,7 @@
 // swift-tools-version: 6.0
 import PackageDescription
 
-let gifskiLibDir = Context.packageDirectory + "/Vendor/lib"
+let vendorLibDir = Context.packageDirectory + "/Vendor/lib"
 
 let package = Package(
     name: "GifTrim",
@@ -17,13 +17,22 @@ let package = Package(
         .target(
             name: "CGifski",
             linkerSettings: [
-                .unsafeFlags(["-L", gifskiLibDir]),
+                .unsafeFlags(["-L", vendorLibDir]),
                 .linkedLibrary("gifski"),
+            ]
+        ),
+        // C bridge to libvpx's VP8/VP9 decoders (built by scripts/build-libvpx.sh into Vendor/lib).
+        .target(
+            name: "CVpx",
+            cSettings: [.headerSearchPath("vpx-include")],
+            linkerSettings: [
+                .unsafeFlags(["-L", vendorLibDir]),
+                .linkedLibrary("vpx"),
             ]
         ),
         .target(
             name: "GifTrimCore",
-            dependencies: ["CGifski"]
+            dependencies: ["CGifski", "CVpx"]
         ),
         .executableTarget(
             name: "GifTrim",
@@ -39,7 +48,8 @@ let package = Package(
         ),
         .testTarget(
             name: "GifTrimCoreTests",
-            dependencies: ["GifTrimCore"]
+            dependencies: ["GifTrimCore"],
+            resources: [.copy("Fixtures")]
         ),
     ],
     swiftLanguageModes: [.v5]

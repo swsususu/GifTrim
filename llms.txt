@@ -1,6 +1,6 @@
 # GifTrim
 
-> Open-source macOS app, CLI (`giftrim`) and MCP server that turn videos, screen recordings, animated images (GIF/APNG/WebP) and image sequences into high-quality, small GIFs using the gifski encoder. It can trim, crop, resize, change speed, reverse/bounce, add captions and color effects, and fit a target file size. Everything runs locally. GPL-3.0.
+> Open-source macOS app, CLI (`giftrim`) and MCP server that turn videos (MOV / MP4 / M4V / WebM), screen recordings, animated images (GIF/APNG/WebP) and image sequences into high-quality, small GIFs using the gifski encoder. It can trim, crop, resize, change speed, reverse/bounce, add captions and color effects, and fit a target file size. Everything runs locally. GPL-3.0.
 
 Install with `brew install --cask swsususu/tap/giftrim`, or download the DMG from GitHub Releases. The CLI lives at `/Applications/GifTrim.app/Contents/Helpers/giftrim`; Homebrew links it as `giftrim`.
 

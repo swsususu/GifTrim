@@ -140,7 +140,7 @@ final class MCPServer: @unchecked Sendable {
     private var version_: String { version }
 
     static let instructions = """
-    GifTrim turns videos, animated images (GIF/APNG/WebP) and image sequences into high-quality, small GIFs \
+    GifTrim turns videos (MOV/MP4/M4V/WebM), animated images (GIF/APNG/WebP) and image sequences into high-quality, small GIFs \
     using the gifski encoder. Typical flow: get_media_info → (optional) preview_frame to check crop/captions → \
     estimate_gif when the user cares about file size → make_gif. All paths must be absolute local paths. \
     Times are in seconds of the source. Crop is in source pixels with a top-left origin.
@@ -157,7 +157,7 @@ final class MCPServer: @unchecked Sendable {
             [
                 "name": "get_media_info",
                 "title": "Inspect media",
-                "description": "Read size, duration, frame rate and kind (video / animatedImage / imageSequence) of a local file. Call this first to plan trim ranges and crops.",
+                "description": "Read size, duration, frame rate and kind (video / animatedImage / imageSequence) of a local file, including WebM. Call this first to plan trim ranges and crops.",
                 "inputSchema": ["type": "object", "required": ["path"],
                                 "properties": ["path": ["type": "string", "description": "Absolute path to a video, GIF/APNG/WebP or image."]]],
                 "annotations": ["readOnlyHint": true, "openWorldHint": false],
@@ -165,7 +165,7 @@ final class MCPServer: @unchecked Sendable {
             [
                 "name": "make_gif",
                 "title": "Make GIF",
-                "description": "Convert a video, animated image or image sequence into an optimized GIF with optional trim, crop, resize, speed, reverse/bounce, color effects and text captions. Returns the output path, dimensions, frame count, duration and file size.",
+                "description": "Convert a video (including WebM), animated image or image sequence into an optimized GIF with optional trim, crop, resize, speed, reverse/bounce, color effects and text captions. Returns the output path, dimensions, frame count, duration and file size.",
                 "inputSchema": schema(["inputs": inputs,
                                        "output": ["type": "string", "description": "Absolute output path ending in .gif. Default: next to the first input."]],
                                       required: ["inputs"]),
@@ -195,7 +195,7 @@ final class MCPServer: @unchecked Sendable {
             switch name {
             case "get_media_info":
                 guard let path = arguments["path"] as? String else { throw JobError.invalid("path is required") }
-                let info = JobRunner.info(try await JobRunner.open(JobSpec(inputs: [path])))
+                let info = JobRunner.info(try await JobRunner.open(JobSpec(inputs: [path]), prepareVideo: false))
                 return success(info)
             case "estimate_gif":
                 return success(try await JobRunner.estimate(try decodeSpec(arguments)))

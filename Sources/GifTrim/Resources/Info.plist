@@ -48,6 +48,7 @@
 			<key>LSItemContentTypes</key>
 			<array>
 				<string>public.movie</string>
+				<string>org.webmproject.webm</string>
 			</array>
 		</dict>
 		<dict>

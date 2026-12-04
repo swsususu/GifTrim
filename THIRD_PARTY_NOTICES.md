@@ -37,8 +37,17 @@ These crates use permissive licenses (MIT, Apache-2.0, Zlib or CC0, at your opti
 cargo tree --manifest-path Vendor/gifski/Cargo.toml --no-default-features --features gifsicle -e normal -f "{p} {l}"
 ```
 
+## libvpx 1.15.2 — BSD-3-Clause
+
+- 作者 / Author: The WebM Project authors (Google)
+- 源码 / Source: https://github.com/webmproject/libvpx （本仓库 `Vendor/libvpx` 子模块 / git submodule）
+- 许可 / License: BSD 3-Clause. 全文见 https://github.com/webmproject/libvpx/blob/v1.15.2/LICENSE
+- 用途 / Purpose: 解码 WebM 容器中的 VP8 / VP9 视频（`Sources/CVpx` 为 C 桥接）。
+
+BSD-3-Clause 与 GPL-3.0 兼容。
+
 ## Apple 系统框架 / Apple system frameworks
 
-SwiftUI、AppKit、AVFoundation、Core Image、ScreenCaptureKit 等为 macOS 系统库，属于 GPLv3 所述“系统库”，不随本程序分发。
+SwiftUI、AppKit、AVFoundation、Core Image、VideoToolbox、ScreenCaptureKit 等为 macOS 系统库，属于 GPLv3 所述“系统库”，不随本程序分发。
 
 SwiftUI, AppKit, AVFoundation, Core Image, ScreenCaptureKit etc. are macOS System Libraries (as defined by GPLv3) and are not distributed with GifTrim.

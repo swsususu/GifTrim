@@ -86,7 +86,7 @@ final class EditorModel {
         lastAdjustments = p.adjustments
 
         if source.kind == .video {
-            let item = AVPlayerItem(url: source.url)
+            let item = AVPlayerItem(url: source.playbackURL)
             player = AVPlayer(playerItem: item)
             player?.actionAtItemEnd = .pause
             player?.isMuted = true

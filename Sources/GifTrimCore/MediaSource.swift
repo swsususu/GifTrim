@@ -6,6 +6,9 @@ import UniformTypeIdentifiers
 
 public enum GifTrimError: LocalizedError {
     case unsupportedFile(String)
+    case unsupportedCodec(String)
+    case unsupportedBitDepth(Int)
+    case webMFailed(String)
     case noVideoTrack
     case decodeFailed(String)
     case encodeFailed(String)
@@ -15,6 +18,9 @@ public enum GifTrimError: LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .unsupportedFile(let name): return "不支持的文件：\(name)"
+        case .unsupportedCodec(let name): return "不支持的视频编码：\(name)（WebM 目前支持 VP8 和 VP9）"
+        case .unsupportedBitDepth(let bits): return "暂不支持 \(bits)-bit 视频（仅支持 8-bit）"
+        case .webMFailed(let msg): return "WebM 视频解码失败：\(msg)"
         case .noVideoTrack: return "文件中没有视频轨道"
         case .decodeFailed(let msg): return "解码失败：\(msg)"
         case .encodeFailed(let msg): return "GIF 编码失败：\(msg)"
@@ -50,6 +56,12 @@ public final class MediaSource: @unchecked Sendable {
 
     let asset: AVAsset?
     let frames: [DiscreteFrame]
+    /// File AVPlayer should play: the original video, or the temporary H.264 proxy for WebM.
+    public let playbackURL: URL
+    /// True for VP8/VP9 WebM sources (decoded through libvpx).
+    public let isWebM: Bool
+    /// Temporary H.264 movie produced from a WebM file; deleted with the source.
+    private let tempMovieURL: URL?
 
     public var url: URL { urls[0] }
     public var displayName: String {
@@ -57,11 +69,14 @@ public final class MediaSource: @unchecked Sendable {
     }
     public var isDiscrete: Bool { kind != .video }
 
-    public static let videoTypes: [UTType] = [.movie, .video, .mpeg4Movie, .quickTimeMovie]
+    /// WebM is not decodable by AVFoundation, but it is a regular video for the rest of the app.
+    public static let webMTypes: [UTType] = [UTType(filenameExtension: "webm")].compactMap { $0 }
+    public static let videoTypes: [UTType] = [.movie, .video, .mpeg4Movie, .quickTimeMovie] + webMTypes
     public static let imageTypes: [UTType] = [.gif, .png, .jpeg, .heic, .webP, .tiff, .bmp, .image]
 
     private init(urls: [URL], kind: SourceKind, duration: Double, size: CGSize, fps: Double,
-                 nativeFrameTimes: [Double]?, asset: AVAsset?, frames: [DiscreteFrame]) {
+                 nativeFrameTimes: [Double]?, asset: AVAsset?, frames: [DiscreteFrame],
+                 playbackURL: URL, tempMovieURL: URL? = nil, isWebM: Bool = false) {
         self.urls = urls
         self.kind = kind
         self.duration = duration
@@ -70,27 +85,47 @@ public final class MediaSource: @unchecked Sendable {
         self.nativeFrameTimes = nativeFrameTimes
         self.asset = asset
         self.frames = frames
+        self.playbackURL = playbackURL
+        self.tempMovieURL = tempMovieURL
+        self.isWebM = isWebM
+    }
+
+    deinit {
+        if let tempMovieURL { try? FileManager.default.removeItem(at: tempMovieURL) }
+    }
+
+    /// True when `open` will spend time decoding the file before it can be previewed.
+    public static func requiresDecoding(_ url: URL) -> Bool {
+        url.pathExtension.lowercased() == "webm" || WebMFile.looksLikeWebM(url)
     }
 
     /// Opens one video, one animated image, or several still images (as a sequence).
-    public static func open(urls: [URL], stillFrameDuration: Double = 0.5) async throws -> MediaSource {
+    /// `prepareVideo` is false only for metadata inspection: WebM files are otherwise decoded into
+    /// a temporary H.264 movie before returning, and `progress` reports that work (0...1).
+    public static func open(urls: [URL], stillFrameDuration: Double = 0.5,
+                            prepareVideo: Bool = true,
+                            progress: (@Sendable (Double) -> Void)? = nil) async throws -> MediaSource {
         guard let first = urls.first else { throw GifTrimError.noFrames }
         if urls.count == 1 {
             let type = UTType(filenameExtension: first.pathExtension.lowercased())
             if let type, type.conforms(to: .image) {
                 return try openImages(urls: urls, stillFrameDuration: stillFrameDuration)
             }
-            return try await openVideo(url: first)
+            return try await openVideo(url: first, prepareVideo: prepareVideo, progress: progress)
         }
         let images = urls.filter { UTType(filenameExtension: $0.pathExtension.lowercased())?.conforms(to: .image) == true }
         if images.isEmpty {
-            return try await openVideo(url: first)
+            return try await openVideo(url: first, prepareVideo: prepareVideo, progress: progress)
         }
         let sorted = images.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
         return try openImages(urls: sorted, stillFrameDuration: stillFrameDuration)
     }
 
-    static func openVideo(url: URL) async throws -> MediaSource {
+    static func openVideo(url: URL, prepareVideo: Bool = true,
+                          progress: (@Sendable (Double) -> Void)? = nil) async throws -> MediaSource {
+        if url.pathExtension.lowercased() == "webm" || WebMFile.looksLikeWebM(url) {
+            return try await openWebM(url: url, prepareVideo: prepareVideo, progress: progress)
+        }
         let asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
         let tracks: [AVAssetTrack]
         do {
@@ -107,7 +142,33 @@ public final class MediaSource: @unchecked Sendable {
             throw GifTrimError.unsupportedFile(url.lastPathComponent)
         }
         return MediaSource(urls: [url], kind: .video, duration: duration, size: size,
-                           fps: fps > 0 ? Double(fps) : 30, nativeFrameTimes: nil, asset: asset, frames: [])
+                           fps: fps > 0 ? Double(fps) : 30, nativeFrameTimes: nil, asset: asset, frames: [],
+                           playbackURL: url)
+    }
+
+    /// WebM (VP8/VP9) needs libvpx: AVFoundation cannot even demux the container. The decoded
+    /// frames are written to a temporary H.264 movie so preview, thumbnails and export can use
+    /// the same AVFoundation pipeline as every other video.
+    static func openWebM(url: URL, prepareVideo: Bool,
+                         progress: (@Sendable (Double) -> Void)?) async throws -> MediaSource {
+        // Parsing walks every block header; keep a long recording from blocking the main actor.
+        let file = try await Task.detached(priority: .userInitiated) {
+            try WebMFile(url: url)
+        }.value
+        let info = file.info
+        let size = CGSize(width: info.width, height: info.height)
+        guard prepareVideo else {
+            return MediaSource(urls: [url], kind: .video, duration: info.duration, size: size,
+                               fps: info.frameRate, nativeFrameTimes: nil, asset: nil, frames: [],
+                               playbackURL: url, isWebM: true)
+        }
+        let proxy = try await WebMTranscoder.makeMovie(from: file) { value in progress?(value) }
+        let asset = AVURLAsset(url: proxy, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+        let proxyDuration = (try? await asset.load(.duration).seconds) ?? 0
+        let duration = proxyDuration.isFinite && proxyDuration > 0 ? proxyDuration : info.duration
+        return MediaSource(urls: [url], kind: .video, duration: duration, size: size,
+                           fps: info.frameRate, nativeFrameTimes: nil, asset: asset, frames: [],
+                           playbackURL: proxy, tempMovieURL: proxy, isWebM: true)
     }
 
     static func openImages(urls: [URL], stillFrameDuration: Double) throws -> MediaSource {
@@ -142,7 +203,8 @@ public final class MediaSource: @unchecked Sendable {
         let avg = frames.isEmpty ? 0.1 : t / Double(frames.count)
         return MediaSource(urls: urls, kind: animated && urls.count == 1 ? .animatedImage : .imageSequence,
                            duration: t, size: size, fps: avg > 0 ? 1 / avg : 10,
-                           nativeFrameTimes: frames.map(\.start), asset: nil, frames: frames)
+                           nativeFrameTimes: frames.map(\.start), asset: nil, frames: frames,
+                           playbackURL: urls[0])
     }
 
     private static func orientedImage(src: CGImageSource, image: CGImage) -> CGImage? {
@@ -219,13 +281,17 @@ public final class MediaSource: @unchecked Sendable {
             }
             return cg
         }
+        guard asset != nil else { throw GifTrimError.decodeFailed("视频尚未解码") }
         let generator = makeGenerator(maxDimension: maxDimension, exact: true)
         let cmTime = CMTime(seconds: max(0, min(time, duration)), preferredTimescale: 600)
         return try await generator.image(at: cmTime).image
     }
 
     public func makeGenerator(maxDimension: CGFloat?, exact: Bool) -> AVAssetImageGenerator {
-        let generator = AVAssetImageGenerator(asset: asset!)
+        guard let asset else {
+            preconditionFailure("video source was opened without decoding")
+        }
+        let generator = AVAssetImageGenerator(asset: asset)
         generator.appliesPreferredTrackTransform = true
         if exact {
             generator.requestedTimeToleranceBefore = .zero
@@ -251,6 +317,7 @@ public final class MediaSource: @unchecked Sendable {
             }
             return result
         }
+        guard asset != nil else { return [] }
         let generator = makeGenerator(maxDimension: maxDimension, exact: false)
         var result: [CGImage] = []
         for await item in generator.images(for: times.map { CMTime(seconds: $0, preferredTimescale: 600) }) {

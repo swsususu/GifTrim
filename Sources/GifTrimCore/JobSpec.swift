@@ -110,7 +110,9 @@ public enum JobRunner {
         URL(fileURLWithPath: (path as NSString).expandingTildeInPath)
     }
 
-    public static func open(_ spec: JobSpec) async throws -> MediaSource {
+    /// `prepareVideo` is false for metadata-only inspection (WebM is not decoded then).
+    public static func open(_ spec: JobSpec, prepareVideo: Bool = true,
+                            progress: (@Sendable (Double) -> Void)? = nil) async throws -> MediaSource {
         guard !spec.inputs.isEmpty else { throw JobError.invalid("inputs must contain at least one file") }
         let urls = spec.inputs.map(expand)
         for url in urls where !FileManager.default.fileExists(atPath: url.path) {
@@ -118,7 +120,8 @@ public enum JobRunner {
         }
         // Still-image sequences have no intrinsic timing: an explicit fps means one image per frame.
         let still = spec.fps.map { 1 / min(max($0, 0.1), ExportSettings.maxFPS) } ?? 0.5
-        return try await MediaSource.open(urls: urls, stillFrameDuration: still)
+        return try await MediaSource.open(urls: urls, stillFrameDuration: still,
+                                          prepareVideo: prepareVideo, progress: progress)
     }
 
     public static func info(_ source: MediaSource) -> SourceInfo {
@@ -225,8 +228,9 @@ public enum JobRunner {
         return p
     }
 
-    public static func estimate(_ spec: JobSpec) async throws -> JobEstimate {
-        let source = try await open(spec)
+    public static func estimate(_ spec: JobSpec,
+                                prepareProgress: (@Sendable (Double) -> Void)? = nil) async throws -> JobEstimate {
+        let source = try await open(spec, progress: prepareProgress)
         var project = try project(spec, source: source)
         if let kb = spec.targetSizeKB {
             project.settings.width = try await Exporter.fitWidth(project: project, source: source,
@@ -241,9 +245,10 @@ public enum JobRunner {
     }
 
     public static func run(_ spec: JobSpec,
-                           progress: @escaping @Sendable (ExportProgress) -> Void = { _ in }) async throws -> JobResult {
+                           progress: @escaping @Sendable (ExportProgress) -> Void = { _ in },
+                           prepareProgress: (@Sendable (Double) -> Void)? = nil) async throws -> JobResult {
         let began = Date()
-        let source = try await open(spec)
+        let source = try await open(spec, progress: prepareProgress)
         var project = try project(spec, source: source)
         if let kb = spec.targetSizeKB {
             project.settings.width = try await Exporter.fitWidth(project: project, source: source,
@@ -262,8 +267,9 @@ public enum JobRunner {
     }
 
     /// Writes a single frame (with all edits applied) as PNG — lets agents "look" before encoding.
-    public static func snapshot(_ spec: JobSpec, at time: Double?, to url: URL) async throws -> (width: Int, height: Int) {
-        let source = try await open(spec)
+    public static func snapshot(_ spec: JobSpec, at time: Double?, to url: URL,
+                                prepareProgress: (@Sendable (Double) -> Void)? = nil) async throws -> (width: Int, height: Int) {
+        let source = try await open(spec, progress: prepareProgress)
         let project = try project(spec, source: source)
         try requireFinite([("at", time)])
         try validateOutput(url, inputs: spec.inputs.map(expand))

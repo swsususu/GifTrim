@@ -12,11 +12,13 @@ Guidance for AI coding agents working on this repository.
   are case-insensitive on macOS, so `giftrim` would clash with the `GifTrim` app.
 - `Sources/GifTrim`: SwiftUI + AppKit app (editor, timeline, inspector, export, screen/camera recording).
 - `Vendor/gifski`: git submodule. `scripts/build-gifski.sh` builds `Vendor/lib/libgifski.a`.
+- `Vendor/libvpx`: git submodule (VP8/VP9 decoders). `scripts/build-libvpx.sh` builds
+  `Vendor/lib/libvpx.a`; `Sources/CVpx` is the small C bridge Swift uses.
 
 ## Commands
 
 ```bash
-make gifski   # once (needs Rust)
+make deps     # once (needs Rust; nasm for the Intel slice of libvpx)
 make test     # swift-testing suite
 make cli      # debug CLI at .build/.../giftrim-cli
 make app      # build/GifTrim.app (+ build/giftrim)
@@ -32,6 +34,9 @@ swift-testing macro plugin when only Command Line Tools are installed.
   CoreGraphics are bottom-left, so convert only inside `Compositor`.
 - Overlay times are source times. Text size is a fraction of output height.
 - Frames must be added to gifski in order from one thread; see `Exporter`.
+- WebM is decoded once into a temporary H.264 movie (`WebMTranscoder`) so AVFoundation can preview
+  and export it; `MediaSource.playbackURL` is that proxy. The proxy keeps the BT.601 matrix but is
+  labelled BT.709 primaries to avoid Core Image's "Composite NTSC" color shift.
 - With `--json`, the CLI's stdout carries exactly one JSON object; the MCP server's stdout carries
   protocol messages only. Send logs to stderr.
 - Swift 5 language mode; macOS 14 deployment target. App strings are Chinese-first.

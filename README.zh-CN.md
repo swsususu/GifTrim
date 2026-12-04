@@ -67,7 +67,9 @@ GifTrim 也**为 AI 而设计**。它自带本地 MCP 服务和 Agent Skill，Cl
 </tr>
 </table>
 
-- **输入**：MOV / MP4 / M4V；GIF / APNG / WebP；多张图片（按文件名排序成序列）
+- **输入**：MOV / MP4 / M4V / **WebM（VP8、VP9）**；GIF / APNG / WebP；多张图片（按文件名排序成序列）
+- **WebM**：首次打开时用 libvpx 解码为临时 H.264 代理视频，因此预览可精确到帧、导出仍走同一条流水线；
+  长视频会显示解码进度。
 - **录制**：
   - 录屏（ScreenCaptureKit）：拖选区域或录整个屏幕，自动排除 GifTrim 自己的窗口
   - 摄像头和 Continuity Camera
@@ -173,15 +175,20 @@ giftrim mcp                             启动 MCP 服务
 
 ## 从源码构建
 
-需要 Xcode 或 Command Line Tools（Swift 6），以及用于编译 gifski 的 Rust（`rustup`）。
+需要 Xcode 或 Command Line Tools（Swift 6）、用于编译 gifski 的 Rust（`rustup`）；
+编译 Intel 版 libvpx 还需要 `nasm`（`brew install nasm`）。
 
 ```bash
 git clone --recursive https://github.com/swsususu/GifTrim.git
 cd GifTrim
-make gifski   # 编译通用 libgifski.a
+make deps     # 首次：编译通用 libgifski.a 和 libvpx.a
 make test     # 运行单元测试
 make app      # 生成 build/GifTrim.app
 make dmg      # 生成 build/GifTrim_0.1.2_universal.dmg
+
+# 仅 Apple Silicon（不编译 libvpx 的 Intel 部分，无需 nasm）：
+LIBVPX_ARCHS=arm64 make deps
+APP_ARCHS=arm64 make app
 ```
 
 ## 路线图
@@ -197,5 +204,7 @@ make dmg      # 生成 build/GifTrim_0.1.2_universal.dmg
 
 ## 致谢与许可
 
-GifTrim 以 [GPL-3.0-or-later](LICENSE) 发布。它静态链接了 Kornel Lesiński 的 [gifski](https://github.com/ImageOptim/gifski)（AGPL-3.0-or-later），
-二者依据 GPLv3 / AGPLv3 第 13 条组合。详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+GifTrim 以 [GPL-3.0-or-later](LICENSE) 发布。它静态链接了 Kornel Lesiński 的
+[gifski](https://github.com/ImageOptim/gifski)（AGPL-3.0-or-later），二者依据 GPLv3 / AGPLv3
+第 13 条组合；还静态链接了用于 WebM 解码的 [libvpx](https://github.com/webmproject/libvpx)
+（BSD-3-Clause）。详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。

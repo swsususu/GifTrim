@@ -51,7 +51,7 @@ enum JobSchema {
     static var jobSchema: [String: Any] {
         var props = editProperties
         props["inputs"] = ["type": "array", "items": ["type": "string"], "minItems": 1,
-                           "description": "Absolute paths. One video (mov/mp4/m4v…), one animated image (gif/apng/webp), or several still images that become frames in filename order."]
+                           "description": "Absolute paths. One video (mov/mp4/m4v/webm…), one animated image (gif/apng/webp), or several still images that become frames in filename order."]
         props["output"] = ["type": "string", "description": "Absolute path of the GIF to write (default: next to the input, .gif extension)."]
         return ["type": "object", "required": ["inputs"], "properties": props, "additionalProperties": false]
     }

@@ -1,0 +1,4 @@
+module CVpx {
+    umbrella header "vpx_bridge.h"
+    export *
+}

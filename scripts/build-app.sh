@@ -12,6 +12,7 @@ OUT="$ROOT/build"
 APP="$OUT/GifTrim.app"
 
 [ -f Vendor/lib/libgifski.a ] || scripts/build-gifski.sh
+[ -f Vendor/lib/libvpx.a ] || scripts/build-libvpx.sh
 
 SDKROOT="$(scripts/sdk.sh)"
 export SDKROOT

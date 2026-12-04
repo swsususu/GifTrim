@@ -18,7 +18,7 @@ func usage(_ error: String? = nil, help: Bool = false) -> Never {
     giftrim \(version) — high-quality GIFs from video, animated images or image sequences (gifski inside).
 
     USAGE
-      giftrim <input...> -o out.gif [options]          Convert (inputs: video, GIF/APNG/WebP, or many images)
+      giftrim <input...> -o out.gif [options]          Convert (inputs: video incl. WebM, GIF/APNG/WebP, or many images)
       giftrim info <file> [--json]                      Show size, duration, frame rate
       giftrim estimate <input...> [options] [--json]    Predict output size without encoding everything
       giftrim snapshot <input...> -o frame.png [--at <s>] [options]
@@ -251,7 +251,7 @@ Task {
             args.removeFirst()
             try rejectUnknownOptions()
             guard let path = args.first else { usage("info needs a file") }
-            let info = JobRunner.info(try await JobRunner.open(JobSpec(inputs: [path])))
+            let info = JobRunner.info(try await JobRunner.open(JobSpec(inputs: [path]), prepareVideo: false))
             if json {
                 emit(info)
             } else {
@@ -268,7 +268,9 @@ Task {
             args.removeFirst()
             var spec = try parseSpec()
             try await resolveNormalizedCrop(&spec)
-            let e = try await JobRunner.estimate(spec)
+            let e = try await JobRunner.estimate(spec, prepareProgress: { p in
+                if !quiet { stderr("\r正在解码 WebM… \(Int(p * 100))%   ") }
+            })
             if json { emit(e) } else {
                 print("\(e.width)x\(e.height)  \(e.frames) frames  \(String(format: "%.2f", e.duration)) s  ≈ \(e.estimatedBytes / 1024) KB")
             }
@@ -280,7 +282,9 @@ Task {
             try await resolveNormalizedCrop(&spec)
             let out = spec.output ?? "snapshot.png"
             let url = URL(fileURLWithPath: (out as NSString).expandingTildeInPath)
-            let r = try await JobRunner.snapshot(spec, at: at, to: url)
+            let r = try await JobRunner.snapshot(spec, at: at, to: url, prepareProgress: { p in
+                if !quiet { stderr("\r正在解码 WebM… \(Int(p * 100))%   ") }
+            })
             if json { emit(SnapshotOutput(output: url.standardizedFileURL.path, width: r.width, height: r.height)) } else { print("wrote \(out) (\(r.width)x\(r.height))") }
 
         case "run":
@@ -308,9 +312,11 @@ Task {
 }
 
 func convert(_ spec: JobSpec) async throws {
-    let result = try await JobRunner.run(spec) { p in
+    let result = try await JobRunner.run(spec, progress: { p in
         if !quiet { stderr("\r\(Int(p.fraction * 100))%  rendered \(p.rendered)/\(p.total)  encoded \(p.encoded)/\(p.total)   ") }
-    }
+    }, prepareProgress: { p in
+        if !quiet { stderr("\r正在解码 WebM… \(Int(p * 100))%   ") }
+    })
     if !quiet { stderr("\n") }
     if json {
         emit(result)

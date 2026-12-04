@@ -18,9 +18,20 @@ struct RootView: View {
             if model.isLoading {
                 ZStack {
                     Color.black.opacity(0.25)
-                    ProgressView("正在载入…")
-                        .padding(24)
-                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+                    VStack(spacing: 10) {
+                        if let progress = model.loadingProgress {
+                            ProgressView(value: progress)
+                                .frame(width: 220)
+                            Text("\(Int(progress * 100))%")
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                        } else {
+                            ProgressView()
+                        }
+                        Text(model.loadingMessage)
+                    }
+                    .padding(24)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
                 }
                 .ignoresSafeArea()
             }
@@ -90,7 +101,7 @@ struct WelcomeView: View {
                             .foregroundStyle(.secondary)
                         Text("把文件拖到这里")
                             .font(.title3.weight(.medium))
-                        Text("支持 MOV / MP4 / M4V、GIF / APNG / WebP，或多张图片")
+                        Text("支持 MOV / MP4 / M4V / WebM、GIF / APNG / WebP，或多张图片")
                             .font(.callout)
                             .foregroundStyle(.secondary)
                     }

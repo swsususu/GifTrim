@@ -71,7 +71,10 @@ Copilot, Codex and other assistants make GIFs for you:
 </tr>
 </table>
 
-- **Inputs**: MOV / MP4 / M4V, GIF / APNG / WebP, or many images (sorted by name into a sequence)
+- **Inputs**: MOV / MP4 / M4V / **WebM (VP8, VP9)**, GIF / APNG / WebP, or many images
+  (sorted by name into a sequence)
+- **WebM**: decoded with libvpx into a temporary H.264 proxy on first open, so previews are
+  frame-accurate and export uses the normal pipeline. Long recordings show a progress overlay.
 - **Record**: a screen region or the whole screen (ScreenCaptureKit, GifTrim's own windows
   excluded), a webcam or Continuity Camera, or an **iPhone/iPad screen over USB**
 - **Trim**: thumbnail timeline with handles. Keys: `I` / `O` set in/out, `Space` plays,
@@ -180,15 +183,20 @@ Run `giftrim --help` for every option.
 
 ## Build from source
 
-You need Xcode or the Command Line Tools (Swift 6), and Rust (`rustup`) for gifski.
+You need Xcode or the Command Line Tools (Swift 6), Rust (`rustup`) for gifski, and `nasm`
+(`brew install nasm`) only for the Intel slice of libvpx.
 
 ```bash
 git clone --recursive https://github.com/swsususu/GifTrim.git
 cd GifTrim
-make gifski   # universal libgifski.a
+make deps     # once: universal libgifski.a + libvpx.a
 make test     # unit tests
 make app      # build/GifTrim.app (universal, hardened runtime)
 make dmg      # build/GifTrim_0.1.2_universal.dmg
+
+# Apple Silicon only (skips libvpx's Intel slice, so nasm is not needed):
+LIBVPX_ARCHS=arm64 make deps
+APP_ARCHS=arm64 make app
 ```
 
 `APP_ARCHS=arm64 make app` builds only for Apple Silicon. `CODESIGN_IDENTITY="Developer ID…"`
@@ -201,6 +209,7 @@ Sources/GifTrimCLI    giftrim CLI + MCP server
 Sources/GifTrim       SwiftUI / AppKit app, recording
 Tests/                swift-testing (orientation, captions, timing, bounce, JSON jobs…)
 Vendor/gifski         gifski 1.34.0 (submodule)
+Vendor/libvpx         libvpx 1.15.2, VP8/VP9 decoders (submodule)
 ```
 
 ## Roadmap
@@ -218,4 +227,5 @@ Ideas and PRs are welcome. If GifTrim saves you time, **a ⭐ helps others find 
 
 GifTrim is [GPL-3.0-or-later](LICENSE). It statically links
 [gifski](https://github.com/ImageOptim/gifski) by Kornel Lesiński (AGPL-3.0-or-later), combined
-under §13 of GPLv3 and AGPLv3. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+under §13 of GPLv3 and AGPLv3, and [libvpx](https://github.com/webmproject/libvpx) (BSD-3-Clause)
+for WebM decoding. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

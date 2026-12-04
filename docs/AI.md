@@ -3,8 +3,9 @@
 English | [简体中文](#简体中文)
 
 GifTrim ships a local **MCP server**, an **agent skill** and a **JSON-first CLI**. Any AI assistant
-that can run tools on your Mac can turn videos and screen recordings into small, sharp GIFs for you.
-Nothing is uploaded; all encoding happens locally with gifski.
+that can run tools on your Mac can turn videos (MOV / MP4 / M4V / WebM), screen recordings and
+animated images into small, sharp GIFs for you. Nothing is uploaded; all encoding happens locally
+with gifski.
 
 > "Turn ~/Desktop/demo.mov into a 2 MB GIF for the README, skip the first 3 seconds, add the
 > caption *Drag to reorder*."

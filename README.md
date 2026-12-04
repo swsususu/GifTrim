@@ -192,7 +192,7 @@ cd GifTrim
 make deps     # once: universal libgifski.a + libvpx.a
 make test     # unit tests
 make app      # build/GifTrim.app (universal, hardened runtime)
-make dmg      # build/GifTrim_0.1.2_universal.dmg
+make dmg      # build/GifTrim_0.2.0_universal.dmg
 
 # Apple Silicon only (skips libvpx's Intel slice, so nasm is not needed):
 LIBVPX_ARCHS=arm64 make deps

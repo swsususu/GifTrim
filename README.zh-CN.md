@@ -184,7 +184,7 @@ cd GifTrim
 make deps     # 首次：编译通用 libgifski.a 和 libvpx.a
 make test     # 运行单元测试
 make app      # 生成 build/GifTrim.app
-make dmg      # 生成 build/GifTrim_0.1.2_universal.dmg
+make dmg      # 生成 build/GifTrim_0.2.0_universal.dmg
 
 # 仅 Apple Silicon（不编译 libvpx 的 Intel 部分，无需 nasm）：
 LIBVPX_ARCHS=arm64 make deps

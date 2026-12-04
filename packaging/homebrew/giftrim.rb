@@ -1,8 +1,8 @@
 cask "giftrim" do
   # Update both on every release. Get the checksum from the published asset:
   #   shasum -a 256 GifTrim_<version>_universal.dmg
-  version "0.1.2"
-  sha256 "f0be6fd2bdfff46e76450c890514d9b154e31c17c503c454a2290f7dcf01dd34"
+  version "0.2.0"
+  sha256 "7eac7dbe0825b2ace0dd4d12e9f42de1f1741d592aff73b1575baa8c222607ef"
 
   url "https://github.com/swsususu/GifTrim/releases/download/v#{version}/GifTrim_#{version}_universal.dmg"
   name "GifTrim"
